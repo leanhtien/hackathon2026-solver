@@ -73,7 +73,7 @@ There were 0 invalid layouts, and the longest run took 106 s.
    - complete sets
    - no pair of pieces overlapping by more than 0.01 mm
 
-**Results.** On three test orders (9–10 sizes, 986–4,030 garments, 15 min each), efficiency was 85.30%, 86.33% and 86.11%, or **86.07% pooled**. All three plans match the order exactly and are valid. The main headroom is per-marker density (currently 85–87%).
+**Results.** On the 11 orders of the public final-round dataset (15 min each), efficiency ranged from 84.79% to 91.49%, **88.68% pooled**. Every plan cuts the order exactly and passes validation. On three orders with 9–10 sizes (986–4,030 garments) the pooled efficiency was 86.07%: more sizes mean fewer garments per size, so the plan needs more short markers. The main headroom is per-marker packing time (25–45 s each).
 
 ## 5. Tried and not kept
 

@@ -7,8 +7,22 @@
 > The geometric core is sparrow/spyrrow (MIT), with a custom search layer on top. That layer covers
 > cluster packing + dynamic programming, an n+1 insertion step in Rust, and integer programming for
 > the cutting plan.
-> On 200 sample files it averages **≈ 83.0 % fabric usage, 0 invalid layouts, ≤ 106 s per file**.
+>
+> - Fixed sheet: **≈ 83.0 %** fabric usage on 200 sample files, 0 invalid layouts, ≤ 106 s per file.
+> - Cutting plan: **≈ 88.7 %** efficiency on 11 public production orders, every order cut exactly.
+>
 > See [NOTES.en.md](NOTES.en.md).
+
+## Kết quả nổi bật
+
+| Chế độ | Kết quả | Điều kiện |
+|---|---|---|
+| **Tấm cố định** (đề sơ khảo) | **≈ 83,0%** dùng vải, 0 lời giải sai | 200 file mẫu; tấm 6000×1500 mm cố định, chỉ tính bộ nguyên vẹn, khe ≥ 1 mm; ≤ 106 giây mỗi file |
+| **Kế hoạch cắt** (đề chung kết) | **≈ 88,7%** hiệu suất, cắt đúng đơn | 11 mã hàng công khai; chiều dài sơ đồ tự do, trộn cỡ, được chạm; 15 phút mỗi mã |
+
+Hai con số đo hai bài toán khác nhau, nên không so trực tiếp được. Tấm cố định luôn còn phần dư cuối tấm không đủ chỗ cho thêm một bộ. Kế hoạch cắt được chọn chiều dài sơ đồ và trộn nhiều cỡ để mảnh lấp khe cho nhau.
+
+![Tấm cố định: 11 bộ trên tấm 6000×1500 mm](docs/tam_co_dinh.svg)
 
 ## Tổng quan
 
@@ -33,14 +47,26 @@ Mọi kết quả đều qua bộ kiểm tra độc lập trước khi trả v�
 
 So với chạy thẳng sparrow trên cả tấm (cùng 50 file, cùng thời gian): **+6,4 điểm**, khoảng tin cậy 95% là [+5,6; +7,0].
 
-**Kế hoạch cắt.** Ba đơn hàng thử nghiệm (9–10 cỡ, 986–4.030 sản phẩm), 15 phút mỗi đơn, chế độ hướng tự do:
+**Kế hoạch cắt.** 11 mã hàng thực tế trong [bộ dữ liệu chung kết công khai](https://github.com/miqua2308/dataset-FinalHackathon) (khổ 1390–1500 mm, 105–1.330 sản phẩm), 15 phút mỗi mã, chế độ hướng tự do, chiều dài bàn tối đa 8 m:
 
-| | Hiệu suất | Khớp đơn | Hợp lệ |
-|---|---|---|---|
-| Đơn 1 | 85,30% | ✓ | ✓ |
-| Đơn 2 | 86,33% | ✓ | ✓ |
-| Đơn 3 | 86,11% | ✓ | ✓ |
-| **Gộp** | **86,07%** | | |
+| Mã hàng | Sản phẩm | Sơ đồ | Vải (m) | Hiệu suất |
+|---|---|---|---|---|
+| 228 | 810 | 4 | 696,25 | 86,12% |
+| 232161 | 1.330 | 4 | 681,54 | 87,90% |
+| 282626 | 635 | 4 | 662,68 | 90,74% |
+| 44720 | 530 | 5 | 670,05 | 89,94% |
+| 54304 | 1.005 | 4 | 672,05 | 88,96% |
+| 9968 (khổ 1390) | 860 | 4 | 770,76 | 84,79% |
+| IN51 | 570 | 4 | 664,14 | 90,97% |
+| PPJ-QJM-002-100CT | 965 | 4 | 672,16 | 89,03% |
+| V3207-BLUE | 1.080 | 4 | 688,65 | 87,20% |
+| Z80252 | 1.230 | 5 | 657,70 | 91,49% |
+| dev3-105-pcs | 105 | 2 | 41,39 | 90,59% |
+| **Gộp 11 mã** | | | **6.877,37** | **88,68%** |
+
+Cả 11 kế hoạch đều cắt **đúng** số lượng từng cỡ và qua bộ kiểm tra hình học. Trên đơn hàng nhiều cỡ hơn (9–10 cỡ), hiệu suất khoảng 86%.
+
+![Kế hoạch cắt mã Z80252: ba sơ đồ dùng nhiều vải nhất](docs/ke_hoach_cat.svg)
 
 ## Kiến trúc
 
@@ -97,6 +123,7 @@ file JSON ──────┼─ Cụm k = 1..3 bộ bằng spyrrow (2 seed m�
 | `bench_pinned.py`, `bench_compare.py` | Đo hiệu năng công bằng: ghim nhân CPU, so từng cặp file. |
 | `gen_ood_tests.py`, `batch_test_ood.py`, `ood_tests/` | Bộ kiểm thử ngoài phân phối: hình tròn, mảnh lõm sâu, 256 đỉnh, ca không giải được… |
 | `deploy/` | Cài đặt lên máy chủ Linux không cần quyền root. |
+| `docs/` | Ảnh minh hoạ kết quả. |
 
 ## Cài đặt và chạy
 

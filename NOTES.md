@@ -97,11 +97,12 @@ Bài toán có hai tầng phụ thuộc nhau. Muốn chọn phối cỡ thì c�
    - trong khổ, chỉ 0°/180°, đủ chi tiết
    - không có cặp mảnh chồng sâu quá 0,01 mm
 
-Kết quả trên ba đơn hàng thử nghiệm (9–10 cỡ, 986–4.030 sản phẩm, 15 phút mỗi đơn): 85,30%, 86,33%, 86,11%; gộp 86,07%. Cả ba khớp đúng đơn và hợp lệ.
+Kết quả trên 11 mã hàng của bộ dữ liệu chung kết công khai (15 phút mỗi mã): hiệu suất từ 84,79% đến 91,49%, **gộp 88,68%**. Cả 11 mã cắt đúng đơn và hợp lệ. Bảng chi tiết nằm trong README. Thử thêm trên ba đơn hàng 9–10 cỡ (986–4.030 sản phẩm): gộp 86,07%.
 
 Nhận xét về kế hoạch cắt:
 - Sơ đồ tốt nhất thường có 5–8 bộ trộn 2–3 cỡ liền kề. Sơ đồ một cỡ kém hơn 1–2 điểm, vì mảnh cỡ khác nhau lấp khe cho nhau tốt hơn.
-- Ở bản hiện tại, mỗi sơ đồ chỉ đạt khoảng 85–87%, do thời gian giác mỗi sơ đồ ngắn (25–45 giây). Đây là chỗ còn nhiều dư địa nhất.
+- Đơn càng nhiều cỡ thì càng khó. Với 4 cỡ, sơ đồ chủ lực đạt 90–92%. Với 9–10 cỡ, mỗi cỡ có ít sản phẩm hơn nên phải dùng nhiều sơ đồ ngắn, hiệu suất còn khoảng 86%.
+- Thời gian giác mỗi sơ đồ còn ngắn (25–45 giây). Đây là chỗ còn nhiều dư địa nhất.
 
 ## 5. Các hướng đã thử và không giữ lại
 
