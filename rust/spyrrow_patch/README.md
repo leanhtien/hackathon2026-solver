@@ -6,7 +6,7 @@ Dựng (trên máy chủ):
 
 ```bash
 git clone https://github.com/PaulDL-RS/spyrrow && cd spyrrow && git checkout 32a8866
-patch -p0 src/lib.rs < spy_poles.patch
+git apply /path/to/rust/spyrrow_patch/spy_poles.patch
 PYO3_PYTHON=/path/to/venv/bin/python cargo build --release --features pyo3/extension-module
 mkdir -p spy_pol/spyrrow && cp <site-packages>/spyrrow/{__init__.py,__init__.pyi,py.typed} spy_pol/spyrrow/
 cp target/release/libspyrrow.so spy_pol/spyrrow/spyrrow.cpython-314-x86_64-linux-gnu.so

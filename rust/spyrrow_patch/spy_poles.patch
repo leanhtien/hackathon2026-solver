@@ -1,5 +1,5 @@
---- /home/tienle/rust-exp/spyrrow/src/lib.rs	2026-12-22 14:26:12.679358219 +0700
-+++ /home/tienle/rust-exp/spyrrow_pol/src/lib.rs	2026-12-26 08:20:23.832249417 +0700
+--- a/src/lib.rs
++++ b/src/lib.rs
 @@ -1160,6 +1160,14 @@
          }
          config.validate_advanced()?;

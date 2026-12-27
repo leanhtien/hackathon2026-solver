@@ -4,3 +4,10 @@ __pycache__/
 *.egg-info/
 .DS_Store
 history.jsonl
+.venv/
+bin/
+spy_pol/
+dataset/
+out*/
+target/
+*.log
