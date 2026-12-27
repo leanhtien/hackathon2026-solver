@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lập kế hoạch cắt – đề chung kết</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#6b7280; --line:#e3e6eb; --acc:#2557d6; --ok:#13834a; --bad:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:16px 24px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header a { color:var(--acc); text-decoration:none; font-size:14px; }
+  main { max-width:1200px; margin:0 auto; padding:20px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; align-items:end; }
+  label { font-size:13px; color:var(--mute); display:flex; flex-direction:column; gap:4px; }
+  select, input[type=number] { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; min-width:120px; }
+  button { font:inherit; padding:8px 16px; border-radius:6px; border:0; background:var(--acc); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.ghost { background:#fff; color:var(--acc); border:1px solid var(--acc); }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:22px; text-align:center; color:var(--mute); cursor:pointer; }
+  .drop.hover { border-color:var(--acc); color:var(--acc); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--mute); font-weight:600; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .kpi { background:var(--bg); border-radius:8px; padding:10px 12px; }
+  .kpi b { display:block; font-size:22px; }
+  .kpi span { font-size:12px; color:var(--mute); }
+  .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; }
+  .marker { margin-top:14px; }
+  .marker h3 { font-size:14px; margin:0 0 6px; }
+  svg { width:100%; height:auto; background:#fbfbfc; border:1px solid var(--line); }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--mute); margin:6px 0; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:2px; vertical-align:-2px; margin-right:4px; }
+  .note { font-size:13px; color:var(--mute); }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:8px; }
+  .bar > div { height:100%; background:var(--acc); width:0; transition:width 1s linear; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lập kế hoạch cắt · đề chung kết</h1>
+  <a href="/">← Trang đề vòng loại</a>
+</header>
+<main>
+  <section class="card">
+    <div class="drop" id="drop">Thả file JSON đề chung kết vào đây (có <code>W</code>, <code>order</code>, <code>pieces</code>) hoặc bấm để chọn file
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+    <div id="info" class="note" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px">
+      <label>Thời gian tính
+        <select id="secs">
+          <option value="120">2 phút</option>
+          <option value="300" selected>5 phút</option>
+          <option value="600">10 phút</option>
+          <option value="900">15 phút</option>
+        </select>
+      </label>
+      <label>Chiều dài bàn cắt (m)
+        <input type="number" id="lmax" value="8" min="2" max="30" step="0.5">
+      </label>
+      <button id="run" disabled>Lập kế hoạch cắt</button>
+    </div>
+    <p class="note">Chế độ hướng: tự do (mỗi chi tiết 0° hoặc 180°), chi tiết được chạm nhau. Mỗi lần server chỉ chạy một đơn; đơn sau xếp hàng chờ.</p>
+    <div id="status" class="note"></div>
+    <div class="bar" id="barWrap" hidden><div id="bar"></div></div>
+  </section>
+  <section class="card" id="out" hidden></section>
+</main>
+<script>
+const COLORS = ["#4e79a7","#f28e2b","#59a14f","#e15759","#76b7b2","#edc948","#b07aa1","#ff9da7","#9c755f","#bab0ac","#86bcb6","#d37295"];
+let input = null, fname = "", sizeColor = {}, sizeOrder = [];
+function keysInOrder(raw, obj){ const m = raw.match(/"order"\s*:\s*\{([^}]*)\}/); const ks = m ? [...m[1].matchAll(/"([^"]+)"\s*:/g)].map(x=>x[1]) : []; return (ks.length && ks.every(k=>k in obj)) ? ks : Object.keys(obj); }
+const $ = id => document.getElementById(id);
+const fmt = (x, d=2) => Number(x).toLocaleString("vi-VN", {minimumFractionDigits:d, maximumFractionDigits:d});
+
+function polyArea(v){ let a=0; for(let i=0;i<v.length;i++){const [x1,y1]=v[i],[x2,y2]=v[(i+1)%v.length]; a+=x1*y2-x2*y1;} return Math.abs(a)/2; }
+
+function loadFile(f){
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (!d.W || !d.order || !d.pieces) throw new Error("thiếu W / order / pieces");
+      input = d; fname = f.name;
+      const sizes = keysInOrder(r.result, d.order); sizeOrder = sizes;
+      sizes.forEach((s,i)=> sizeColor[s] = COLORS[i % COLORS.length]);
+      const total = sizes.reduce((a,s)=>a+d.order[s],0);
+      $("info").innerHTML = `<b>${f.name}</b> · khổ ${fmt(d.W,1)} mm · ${sizes.length} cỡ · ${total.toLocaleString("vi-VN")} sản phẩm · ${d.pieces.length} chi tiết (mọi cỡ)<br>` +
+        sizes.map(s=>`<span style="color:${sizeColor[s]};font-weight:600">${s}</span>: ${d.order[s]}`).join(" · ");
+      $("run").disabled = false;
+    } catch(e) { $("info").innerHTML = `<span class="bad">File không đúng dạng đề chung kết: ${e.message}</span>`; $("run").disabled = true; }
+  };
+  r.readAsText(f);
+}
+$("drop").onclick = () => $("file").click();
+$("file").onchange = e => e.target.files[0] && loadFile(e.target.files[0]);
+["dragover","dragenter"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.add("hover");}));
+["dragleave","drop"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.remove("hover");}));
+$("drop").addEventListener("drop", e => e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]));
+
+$("run").onclick = async () => {
+  $("run").disabled = true; $("out").hidden = true;
+  const secs = +$("secs").value;
+  const r = await fetch("/final/start", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({input, filename: fname, seconds: secs, lmax_mm: +$("lmax").value*1000})});
+  if (!r.ok) { $("status").innerHTML = `<span class="bad">${(await r.json()).detail || "Lỗi"}</span>`; $("run").disabled=false; return; }
+  const {job_id} = await r.json();
+  $("barWrap").hidden = false;
+  const poll = async () => {
+    const s = await (await fetch("/final/status/"+job_id)).json();
+    if (s.status === "queued") $("status").textContent = "Đang chờ đơn khác chạy xong…";
+    else if (s.status === "running") {
+      $("status").textContent = `Đang tính ${s.elapsed||0}/${secs} giây. ${s.progress||""}`;
+      $("bar").style.width = Math.min(100, 100*(s.elapsed||0)/secs) + "%";
+    }
+    if (s.status === "done") { $("bar").style.width="100%"; $("status").textContent = "Xong."; show(s.result); $("run").disabled=false; return; }
+    if (s.status === "error") { $("status").innerHTML = '<span class="bad">Chạy lỗi, thử lại hoặc giảm thời gian.</span>'; $("run").disabled=false; return; }
+    setTimeout(poll, 3000);
+  };
+  poll();
+};
+
+function show(res){
+  const sizes = sizeOrder.length ? sizeOrder : Object.keys(res.order);
+  const totalLayers = res.markers.reduce((a,m)=>a+m.layers,0);
+  let h = `<div class="kpis">
+    <div class="kpi"><b>${fmt(res.efficiency*100)}%</b><span>Hiệu suất cả đơn</span></div>
+    <div class="kpi"><b>${fmt(res.fabric_m)} m</b><span>Tổng vải</span></div>
+    <div class="kpi"><b>${res.n_markers}</b><span>Số sơ đồ</span></div>
+    <div class="kpi"><b>${totalLayers}</b><span>Tổng số lớp trải</span></div>
+    <div class="kpi"><b class="${res.exact?'ok':'bad'}">${res.exact?'Đúng đơn':'Lệch đơn'}</b><span>Số lượng từng cỡ</span></div>
+    <div class="kpi"><b class="${res.valid?'ok':'bad'}">${res.valid?'Hợp lệ':'Có lỗi'}</b><span>Kiểm tra hình học</span></div>
+    <div class="kpi"><b>${fmt(res.seconds,0)} s</b><span>Thời gian xử lý</span></div>
+  </div>`;
+  h += `<h3 style="margin-top:16px">Kế hoạch cắt</h3><div style="overflow-x:auto"><table><tr><th>Sơ đồ</th>${sizes.map(s=>`<th style="color:${sizeColor[s]}">${s}</th>`).join("")}<th>Dài (m)</th><th>Số lớp</th><th>Vải (m)</th><th>Hiệu suất</th><th>Kiểm tra</th></tr>`;
+  res.markers.forEach((m,i)=>{
+    h += `<tr><td>${i+1}</td>${sizes.map(s=>`<td>${m.sets[s]||""}</td>`).join("")}<td>${fmt(m.length_m,3)}</td><td>${m.layers}</td><td>${fmt(m.length_m*m.layers)}</td><td>${fmt(m.eff*100)}%</td><td class="${m.check==='ok'?'ok':'bad'}">${m.check==='ok'?'✓':m.check}</td></tr>`;
+  });
+  h += `<tr><th>Cắt được</th>${sizes.map(s=>`<th>${res.cut[s]}</th>`).join("")}<th colspan="5"></th></tr>`;
+  h += `<tr><th>Đơn đặt</th>${sizes.map(s=>`<th>${res.order[s]}</th>`).join("")}<th colspan="5"></th></tr></table></div>`;
+  h += `<div class="row" style="margin-top:12px"><button class="ghost" id="dl">Tải kết quả JSON</button></div>`;
+  h += `<div class="legend">${sizes.map(s=>`<span><i style="background:${sizeColor[s]}"></i>${s}</span>`).join("")}</div>`;
+  res.markers.forEach((m,i)=>{
+    const L = m.length_m*1000, W = res.W;
+    const polys = m.placements.map(p=>`<polygon points="${p.vertices.map(v=>v[0]+","+(W-v[1])).join(" ")}" fill="${sizeColor[p.size]}" fill-opacity="${p.rotation?0.65:0.9}" stroke="#fff" stroke-width="3"/>`).join("");
+    const setsTxt = Object.entries(m.sets).map(([s,n])=>`${n}×${s}`).join(" + ");
+    h += `<div class="marker"><h3>Sơ đồ ${i+1}: ${setsTxt} · dài ${fmt(m.length_m,3)} m · ${m.layers} lớp · ${fmt(m.eff*100)}%</h3>
+      <svg viewBox="0 0 ${L} ${W}" preserveAspectRatio="xMinYMin meet"><rect x="0" y="0" width="${L}" height="${W}" fill="none" stroke="#999" stroke-width="6"/>${polys}</svg></div>`;
+  });
+  h += `<p class="note">Màu theo cỡ; mảnh nhạt hơn là mảnh xoay 180°. Hiệu suất = diện tích chi tiết của cả đơn / (khổ × tổng chiều dài vải).</p>`;
+  $("out").innerHTML = h; $("out").hidden = false;
+  $("dl").onclick = () => {
+    const out = {...res}; const b = new Blob([JSON.stringify(out)], {type:"application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = (res.file||"ket_qua").replace(".json","")+"_ke_hoach_cat.json"; a.click();
+  };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+--- /home/tienle/rust-exp/spyrrow/src/lib.rs	2026-12-22 14:26:12.679358219 +0700
++++ /home/tienle/rust-exp/spyrrow_pol/src/lib.rs	2026-12-26 08:20:23.832249417 +0700
+@@ -1160,6 +1160,14 @@
+         }
+         config.validate_advanced()?;
+         let mut rs_config = DEFAULT_SPARROW_CONFIG;
++        // SPY_POLES="16,0,4,0.8,2,0.9": số cực của bộ phát hiện va chạm (ít cực thì nhanh hơn)
++        if let Ok(v) = std::env::var("SPY_POLES") {
++            let x: Vec<f32> = v.split(',').filter_map(|t| t.trim().parse().ok()).collect();
++            if x.len() == 6 {
++                rs_config.cde_config.item_surrogate_config.n_pole_limits =
++                    [(x[0] as usize, x[1]), (x[2] as usize, x[3]), (x[4] as usize, x[5])];
++            }
++        }
+         rs_config.rng_seed = Some(config.seed as usize);
+         rs_config.expl_cfg.time_limit = config.exploration_time;
+         rs_config.expl_cfg.separator_config.n_workers = config.num_workers;

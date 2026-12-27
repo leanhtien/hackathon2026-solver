@@ -1,0 +1,192 @@
+diff --git a/src/optimizer/separator.rs b/src/optimizer/separator.rs
+index 5f1121a..5e2c4fd 100644
+--- a/src/optimizer/separator.rs
++++ b/src/optimizer/separator.rs
+@@ -18,6 +18,23 @@ use rayon::iter::IntoParallelRefMutIterator;
+ use rayon::iter::ParallelIterator;
+ use rayon::ThreadPool;
+ 
++
++pub static PROF_SAVE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_PAR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_PICK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_W: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_SNAP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_SEP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_LOAD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_MOVE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_TOT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub static PROF_IT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++fn padd(a: &std::sync::atomic::AtomicU64, t: std::time::Instant) { a.fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); }
++pub fn prof_line() -> String {
++    let g = |a: &std::sync::atomic::AtomicU64| a.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e9;
++    format!("sep {:.1}s it {} | save {:.1} par {:.1} pick {:.1} weights {:.1} snap {:.1} | cpu: load {:.1} move {:.1} tot {:.1}", g(&PROF_SEP), PROF_IT.load(std::sync::atomic::Ordering::Relaxed), g(&PROF_SAVE), g(&PROF_PAR), g(&PROF_PICK), g(&PROF_W), g(&PROF_SNAP), g(&PROF_LOAD), g(&PROF_MOVE), g(&PROF_TOT))
++}
++
+ #[derive(Debug, Clone, Copy)]
+ pub struct SeparatorConfig {
+     pub iter_no_imprv_limit: usize,
+@@ -69,6 +86,7 @@ impl Separator {
+ 
+     /// Algorithm 9 from https://doi.org/10.48550/arXiv.2509.13329
+     pub fn separate(&mut self, term: &impl Terminator, sol_listener: &mut impl SolutionListener) -> (SPSolution, CTSnapshot) {
++        let t_sep = std::time::Instant::now();
+         let mut min_loss_sol = (self.prob.save(), self.ct.save());
+         let mut min_loss = self.ct.get_total_loss();
+         let strip_width = self.prob.strip_width();
+@@ -90,12 +108,8 @@ impl Separator {
+             debug!("[SEP] [s:{n_strikes},i:{n_iter}]     init_l: {}",FMT().fmt2(initial_strike_loss));
+ 
+             while n_iter_no_improvement < self.config.iter_no_imprv_limit {
+-                let (loss_before, w_loss_before) = (self.ct.get_total_loss(), self.ct.get_total_weighted_loss(),);
+-                sep_stats += self.move_items_multi();
+-                let (loss, w_loss) = (self.ct.get_total_loss(), self.ct.get_total_weighted_loss(),);
+-
+-                debug!("[SEP] [s:{n_strikes},i:{n_iter}] ( ) l: {} -> {}, wl: {} -> {}, (min l: {})", FMT().fmt2(loss_before), FMT().fmt2(loss), FMT().fmt2(w_loss_before), FMT().fmt2(w_loss), FMT().fmt2(min_loss));
+-                debug_assert!(w_loss <= w_loss_before * 1.001, "weighted loss should not increase: {} -> {}", FMT().fmt2(w_loss), FMT().fmt2(w_loss_before));
++                let (st, loss, _w_loss) = self.move_items_multi();
++                sep_stats += st;
+ 
+                 if loss == 0.0 {
+                     //All collisions are resolved
+@@ -111,7 +125,9 @@ impl Separator {
+                         //Reset the `iter_no_improvement` counter if the best solution is a substantial improvement
+                         n_iter_no_improvement = 0;
+                     }
++                    let ts = std::time::Instant::now();
+                     min_loss_sol = (self.prob.save(), self.ct.save());
++                    padd(&PROF_SNAP, ts);
+                     min_loss = loss;
+                 } else {
+                     // No improvement this iteration
+@@ -120,7 +136,10 @@ impl Separator {
+ 
+                 sol_listener.report_separation_progress(progress(n_iter + 1, min_loss));
+                 // Update the GLS weights
++                let tw = std::time::Instant::now();
+                 self.ct.update_weights();
++                padd(&PROF_W, tw);
++                PROF_IT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                 n_iter += 1;
+             }
+ 
+@@ -133,6 +152,7 @@ impl Separator {
+             }
+             self.rollback(&min_loss_sol.0, Some(&min_loss_sol.1));
+         }
++        padd(&PROF_SEP, t_sep);
+         let secs = start.elapsed().as_secs_f32();
+         self.total_evals += sep_stats.total_evals;
+         log!(self.config.log_level, "[SEP] finished, evals/s: {} K, evals/move: {}, moves/s: {}, iter/s: {}, #workers: {}, total {:.3}s",
+@@ -156,17 +176,39 @@ impl Separator {
+     }
+ 
+     /// Algorithm 10 from https://doi.org/10.48550/arXiv.2509.13329
+-    fn move_items_multi(&mut self) -> SepStats {
++    fn move_items_multi(&mut self) -> (SepStats, f32, f32) {
++        let t0 = std::time::Instant::now();
+         let master_sol = self.prob.save();
++        padd(&PROF_SAVE, t0);
++        let t1 = std::time::Instant::now();
+ 
+         // Define the parallel execution closure
+-        let mut separate_multi = || -> SepStats {
++        // dừng sớm: khi đủ `quota` phần worker đã xong một lượt, các worker còn lại dừng ở mảnh kế tiếp
++        let quota = std::env::var("SPARROW_QUOTA").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.0);
++        let n_w = self.workers.len();
++        let need = ((quota * n_w as f64).ceil() as usize).clamp(1, n_w);
++        let done_cnt = std::sync::atomic::AtomicUsize::new(0);
++        let stop_flag = std::sync::atomic::AtomicBool::new(false);
++        let (done_cnt, stop_flag) = (&done_cnt, &stop_flag);
++        let mut separate_multi = || -> Vec<(SepStats, f32, f32)> {
+             self.workers.par_iter_mut().map(|worker| {
+                 // Sync the workers with the master
++                let ta = std::time::Instant::now();
+                 worker.load(&master_sol, &self.ct);
++                padd(&PROF_LOAD, ta);
+                 // Let all of them run `move_items` with unique random orderings in which the items are moved
+-                worker.move_items()
+-            }).sum()
++                let tb = std::time::Instant::now();
++                let st = if need < n_w { worker.move_items_stop(Some(stop_flag)) } else { worker.move_items() };
++                if need < n_w && done_cnt.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1 >= need {
++                    stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
++                }
++                padd(&PROF_MOVE, tb);
++                // tổng tổn thất của worker tính ngay trong phần song song (O(n^2) mỗi lần)
++                let tc = std::time::Instant::now();
++                let r = (st, worker.ct.get_total_loss(), worker.ct.get_total_weighted_loss());
++                padd(&PROF_TOT, tc);
++                r
++            }).collect::<Vec<(SepStats, f32, f32)>>()
+         };
+ 
+         // Execute the parallel separation either using the local thread pool or the global one
+@@ -175,19 +217,31 @@ impl Separator {
+             None => separate_multi(),
+         };
+ 
++        padd(&PROF_PAR, t1);
++        let t2 = std::time::Instant::now();
+         debug!("[MOD] optimizers w_o's: {:?}",self.workers.iter().map(|opt| opt.ct.get_total_weighted_loss()).collect_vec());
+ 
+         // Check what run yielded the best solution (lowest collision quantification)
+-        let (best_sol, best_ct) = self.workers.iter_mut()
+-            .min_by_key(|opt| OrderedFloat(opt.ct.get_total_weighted_loss()))
+-            .map(|opt| (opt.prob.save(), &opt.ct))
++        let best_idx = (0..self.workers.len())
++            .min_by_key(|&i| OrderedFloat(sep_report[i].2))
+             .unwrap();
++        let (best_l, best_wl) = (sep_report[best_idx].1, sep_report[best_idx].2);
++        let sep_report: SepStats = sep_report.into_iter().map(|r| r.0).sum();
++
++        if std::env::var_os("SPARROW_SEP_RESTORE").is_some() {
++            // cach goc: nap lai loi giai tot nhat vao ban chinh (tuan tu, ton O(n))
++            let best_sol = self.workers[best_idx].prob.save();
++            self.prob.restore(&best_sol);
++            self.ct = self.workers[best_idx].ct.clone();
++        } else {
++            // hoan doi ban chinh voi worker tot nhat (O(1)); vong sau moi worker deu nap lai tu ban chinh
++            let w = &mut self.workers[best_idx];
++            std::mem::swap(&mut self.prob, &mut w.prob);
++            std::mem::swap(&mut self.ct, &mut w.ct);
++        }
++        padd(&PROF_PICK, t2);
+ 
+-        // Load this 'best' solution into the master, effectively throwing away all other work.
+-        self.prob.restore(&best_sol);
+-        self.ct = best_ct.clone();
+-
+-        sep_report
++        (sep_report, best_l, best_wl)
+     }
+ 
+     pub fn rollback(&mut self, sol: &SPSolution, ots: Option<&CTSnapshot>) {
+diff --git a/src/optimizer/worker.rs b/src/optimizer/worker.rs
+index c5179e9..1cad818 100644
+--- a/src/optimizer/worker.rs
++++ b/src/optimizer/worker.rs
+@@ -32,6 +32,11 @@ impl SeparatorWorker {
+ 
+     /// Algorithm 5 from https://doi.org/10.48550/arXiv.2509.13329
+     pub fn move_items(&mut self) -> SepStats {
++        self.move_items_stop(None)
++    }
++
++    /// như move_items, nhưng dừng sớm (giữa các mảnh) khi cờ `stop` bật
++    pub fn move_items_stop(&mut self, stop: Option<&std::sync::atomic::AtomicBool>) -> SepStats {
+         // Collect all colliding items in a random order
+         let candidates = self.prob.layout().placed_items().keys()
+             .filter(|pk| self.ct.get_loss(*pk) > 0.0)
+@@ -43,6 +48,11 @@ impl SeparatorWorker {
+ 
+         // Give each colliding item the opportunity to move to a better (eval) position
+         for &pk in candidates.iter() {
++            if let Some(f) = stop {
++                if f.load(std::sync::atomic::Ordering::Relaxed) {
++                    break;
++                }
++            }
+             // First check if the item is still colliding
+             if self.ct.get_loss(pk) > 0.0 {
+                 let item = self.prob.layout().placed_items()[pk].item();

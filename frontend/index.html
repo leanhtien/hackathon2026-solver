@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Hackathon 2026 - Nesting Solver</title>
+<style>
+  :root {
+    --primary: #2563EB;
+    --primary-dark: #1D4ED8;
+    --primary-light: #DBEAFE;
+    --navy: #0F172A;
+    --bg: #F8FAFC;
+    --card: #ffffff;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --danger: #DC2626;
+    --danger-bg: #FEE2E2;
+    --ok: #16A34A;
+    --ok-bg: #DCFCE7;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    margin: 0; background: var(--bg); color: var(--text);
+  }
+  header {
+    background: var(--navy);
+    color: #fff; padding: 16px 26px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo {
+    width: 38px; height: 38px; border-radius: 9px;
+    background: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px;
+  }
+  .brand h1 { margin: 0; font-size: 16px; letter-spacing: .2px; }
+  .brand .sub { font-size: 12px; color: #94A3B8; }
+  .api-row { display: flex; align-items: center; gap: 8px; }
+  .api-row label { font-size: 11px; color: #94A3B8; }
+  .api-row input {
+    width: 240px; font-size: 12px; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid #334155; background: #1E293B; color: #fff;
+  }
+  .api-row input::placeholder { color: #64748B; }
+
+  .wrap { display: flex; gap: 16px; padding: 20px; align-items: flex-start; flex-wrap: wrap; max-width: 1500px; margin: 0 auto; }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .col-input { flex: 0 0 340px; }
+  .col-result { flex: 1.6; min-width: 460px; }
+  .col-history { flex: 0 0 280px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .panel-head h3 { margin: 0; font-size: 14px; font-weight: 700; }
+  .badge {
+    background: var(--primary-light); color: var(--primary-dark); font-size: 12px; font-weight: 600;
+    padding: 3px 10px; border-radius: 999px;
+  }
+
+  textarea {
+    width: 100%; height: 220px; box-sizing: border-box; font-family: "SF Mono", Consolas, monospace;
+    font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+    background: #FBFCFE; resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--primary); }
+
+  button {
+    background: var(--primary); color: #fff; border: none; padding: 9px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s;
+  }
+  button:hover:not(:disabled) { background: var(--primary-dark); }
+  button:disabled { background: #CBD5E1; color: #94A3B8; cursor: not-allowed; }
+  button.secondary { background: #fff; color: var(--primary); border: 1.5px solid var(--border); }
+  button.secondary:hover:not(:disabled) { background: #F1F5FD; }
+  button.icon-btn { padding: 6px 10px; font-size: 14px; line-height: 1; }
+  button.file-btn {
+    background: #fff; border: 1.5px dashed #CBD5E1; color: var(--primary-dark);
+    padding: 9px 14px; font-weight: 500; position: relative;
+  }
+  input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .file-wrap { position: relative; display: inline-block; }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row.between { justify-content: space-between; }
+
+  #status { margin-top: 12px; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; min-height: 18px; }
+  #status.err { color: var(--danger); font-weight: 600; }
+  #status.ok { color: var(--ok); font-weight: 600; }
+
+  .spinner {
+    width: 14px; height: 14px; border: 2px solid var(--primary-light); border-top-color: var(--primary);
+    border-radius: 50%; animation: spin .7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+  }
+  .stat-card .label { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+  .stat-card .value { font-size: 17px; font-weight: 700; }
+  .stat-card.valid-yes .value { color: var(--ok); }
+  .stat-card.valid-no .value { color: var(--danger); }
+
+  .zoom-bar {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 10px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; color: var(--muted);
+  }
+  .zoom-bar input[type=range] { width: 110px; }
+  .zoom-bar .zoom-pct { min-width: 38px; text-align: right; font-weight: 600; color: var(--text); }
+
+  .canvas-wrap {
+    border: 1px solid var(--border); border-radius: 8px; background: #fff;
+    padding: 8px; overflow: auto; max-height: 460px; cursor: grab;
+  }
+  .canvas-wrap.dragging { cursor: grabbing; }
+  canvas { background: #FBFCFE; display: block; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .empty-hint {
+    color: var(--muted); font-size: 13px; text-align: center; padding: 50px 10px;
+    border: 1px dashed var(--border); border-radius: 8px;
+  }
+
+  .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow: auto; }
+  .history-item {
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: pointer; font-size: 12px;
+    transition: border-color .12s, background .12s;
+  }
+  .history-item:hover { border-color: var(--primary); background: #F6F9FF; }
+  .history-item .h-top { display: flex; justify-content: space-between; font-weight: 700; }
+  .history-item .h-time { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .history-item .h-ok { color: var(--ok); }
+  .history-item .h-bad { color: var(--danger); }
+  .history-empty { color: var(--muted); font-size: 12.5px; text-align: center; padding: 20px 6px; }
+
+  .hint { font-size: 11.5px; color: var(--muted); margin: -4px 0 10px; }
+  .col-batch { flex: 1 1 100%; }
+  .batch-summary { display: flex; gap: 22px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+  .batch-summary b { color: var(--text); font-size: 15px; }
+  .batch-table-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .batch-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .batch-table th {
+    position: sticky; top: 0; background: var(--bg); text-align: left; padding: 7px 10px;
+    border-bottom: 1px solid var(--border); font-weight: 600; color: var(--muted); white-space: nowrap;
+  }
+  .batch-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .batch-table tr.clickable { cursor: pointer; }
+  .batch-table tr.clickable:hover td { background: #F6F9FF; }
+  .batch-table tr.active td { background: var(--primary-light); }
+  .st-pending { color: var(--muted); }
+  .st-running { color: var(--primary); font-weight: 600; }
+  .st-done { color: var(--ok); font-weight: 600; }
+  .st-error { color: var(--danger); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">IT</div>
+    <div>
+      <h1>IT Hackathon 2026 - Nesting Solver</h1>
+      <div class="sub">Công cụ chạy thử &amp; trực quan hóa kết quả xếp vải · <a href="/final" style="font-weight:600">Đề chung kết (khổ vải, nhiều cỡ) →</a></div>
+    </div>
+  </div>
+  <div class="api-row">
+    <label>Backend API URL</label>
+    <input id="apiBase" value="">
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="panel col-input">
+    <div class="panel-head">
+      <h3>1. JSON đầu vào</h3>
+      <span class="badge" id="typeBadge">0 loại</span>
+    </div>
+    <div class="row" style="margin-bottom:10px;">
+      <div class="file-wrap">
+        <button class="file-btn">📁 Mở tệp JSON<input type="file" id="fileInput" accept=".json" multiple></button>
+      </div>
+      <button class="secondary" id="btnSample">Dùng mẫu nhỏ</button>
+    </div>
+    <div class="hint">Chọn nhiều tệp cùng lúc để chạy hàng loạt (mục 4 bên dưới).</div>
+    <textarea id="inputJson" placeholder='{"L":6000,"W":1500,"pieces":[...]}'></textarea>
+    <div class="row" style="margin-top:12px;">
+      <button id="btnRun">▶ Chạy giải bài toán</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="panel col-result">
+    <div class="panel-head">
+      <h3>2. Kết quả</h3>
+      <button class="secondary" id="btnDownload" disabled style="padding:7px 14px;font-size:12.5px;">⬇ Tải JSON kết quả</button>
+    </div>
+    <div class="stats-grid" id="stats" style="display:none;"></div>
+    <div class="zoom-bar" id="zoomBar" style="display:none;">
+      <span>Thu phóng</span>
+      <button class="icon-btn secondary" id="zoomOut">－</button>
+      <input type="range" id="zoomRange" min="25" max="400" step="5" value="100">
+      <button class="icon-btn secondary" id="zoomIn">＋</button>
+      <span class="zoom-pct" id="zoomPct">100%</span>
+      <button class="secondary" id="zoomFit" style="padding:5px 10px;font-size:11.5px;">Vừa khung</button>
+      <span class="muted" style="margin-left:auto;">Kéo để di chuyển</span>
+    </div>
+    <div id="canvasArea">
+      <div class="empty-hint">Chưa có kết quả - nạp JSON đầu vào và bấm "Chạy giải bài toán".</div>
+    </div>
+  </div>
+
+  <div class="panel col-history">
+    <div class="panel-head">
+      <h3>3. Lịch sử chạy thử</h3>
+      <button class="secondary icon-btn" id="btnClearHistory" title="Xóa lịch sử">🗑</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <div class="panel col-batch" id="batchPanel" style="display:none;">
+    <div class="panel-head">
+      <h3>4. Chạy hàng loạt <span class="badge" id="batchBadge"></span></h3>
+      <div class="row">
+        <button id="btnBatchRun">▶ Chạy tất cả</button>
+        <button class="secondary" id="btnBatchRetry" disabled>↻ Chạy lại tệp lỗi</button>
+        <button class="secondary" id="btnBatchZip" disabled>⬇ Tải tất cả kết quả (.zip)</button>
+        <button class="secondary" id="btnBatchClose">✕ Đóng</button>
+      </div>
+    </div>
+    <div class="batch-summary" id="batchSummary"></div>
+    <div class="batch-table-wrap">
+      <table class="batch-table">
+        <thead><tr>
+          <th>#</th><th>Tệp</th><th>Trạng thái</th><th>Số bộ (n)</th><th>n / n_max</th>
+          <th>Tỉ lệ dùng vải</th><th>Hợp lệ</th><th>Thuật toán</th><th>Thời gian</th>
+        </tr></thead>
+        <tbody id="batchBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// When served by api.py itself (production: one ngrok/Render URL is both
+// this page and the API), same-origin is always correct - default to it.
+// Opened directly as a file (no origin) or during local dev with the
+// frontend on a different port than the backend, fall back to the usual
+// local API port so testing still works without typing anything.
+document.getElementById("apiBase").value =
+  (location.origin && location.origin !== "null") ? location.origin : "http://127.0.0.1:8000";
+
+const SAMPLE = {
+  L: 2000, W: 800,
+  pieces: [
+    {id: "A", quantity: 2, vertices: [[0,0],[300,0],[300,150],[0,150]]},
+    {id: "B", quantity: 1, vertices: [[0,0],[120,0],[60,100]]},
+    {id: "C", quantity: 1, radius: 60}
+  ]
+};
+let lastFileName = null;
+
+// ---------- input panel ----------
+function updateTypeBadge() {
+  try {
+    const data = JSON.parse(document.getElementById("inputJson").value);
+    const n = (data.pieces || []).length;
+    document.getElementById("typeBadge").textContent = `${n} loại`;
+  } catch (e) {
+    document.getElementById("typeBadge").textContent = "0 loại";
+  }
+}
+document.getElementById("btnSample").onclick = () => {
+  document.getElementById("inputJson").value = JSON.stringify(SAMPLE, null, 2);
+  lastFileName = null;
+  updateTypeBadge();
+};
+document.getElementById("inputJson").addEventListener("input", updateTypeBadge);
+document.getElementById("fileInput").onchange = (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = "";  // so picking the same file(s) again still fires onchange
+  if (files.length === 0) return;
+  if (files.length > 1) {
+    loadBatch(files);
+    return;
+  }
+  const f = files[0];
+  lastFileName = f.name;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById("inputJson").value = reader.result;
+    updateTypeBadge();
+  };
+  reader.readAsText(f);
+};
+
+let lastResult = null;
+
+function setStatus(msg, kind) {
+  const el = document.getElementById("status");
+  el.className = kind || "";
+  if (kind === "loading") {
+    el.innerHTML = `<span class="spinner"></span><span>${msg}</span>`;
+  } else {
+    el.textContent = msg;
+  }
+}
+
+// ---------- canvas with zoom/pan ----------
+let currentView = null; // {L, W, placements}
+let zoomPct = 100;
+
+function colorForSet(id) { return `hsl(${(id * 47) % 360}, 65%, 68%)`; }
+
+function renderCanvas() {
+  if (!currentView) return;
+  const { L, W, placements } = currentView;
+  const area = document.getElementById("canvasArea");
+  let wrap = area.querySelector(".canvas-wrap");
+  if (!wrap) {
+    area.innerHTML = "";
+    wrap = document.createElement("div");
+    wrap.className = "canvas-wrap";
+    const canvas = document.createElement("canvas");
+    wrap.appendChild(canvas);
+    area.appendChild(wrap);
+    attachPan(wrap);
+  }
+  const canvas = wrap.querySelector("canvas");
+  const fitScale = Math.min((wrap.clientWidth - 24) / L, 420 / W) || 0.1;
+  const scale = fitScale * (zoomPct / 100);
+  const pad = 10;
+  canvas.width = L * scale + pad * 2;
+  canvas.height = W * scale + pad * 2;
+
+  const ctx = canvas.getContext("2d");
+  ctx.save();
+  ctx.translate(pad, pad);
+  ctx.fillStyle = "#FBFCFE";
+  ctx.fillRect(0, 0, L*scale, W*scale);
+  ctx.strokeStyle = "#94A3B8";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0, 0, L*scale, W*scale);
+
+  for (const p of placements) {
+    ctx.fillStyle = colorForSet(p.set_id);
+    ctx.strokeStyle = "rgba(15,23,42,0.35)";
+    ctx.lineWidth = 0.6;
+    if (p.vertices) {
+      ctx.beginPath();
+      p.vertices.forEach(([x, y], i) => {
+        const px = x * scale, py = (W - y) * scale;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (p.center) {
+      const [cx, cy] = p.center;
+      ctx.beginPath();
+      ctx.arc(cx*scale, (W-cy)*scale, 3, 0, 2*Math.PI);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function attachPan(wrap) {
+  let dragging = false, startX, startY, startLeft, startTop;
+  wrap.addEventListener("mousedown", (e) => {
+    dragging = true;
+    wrap.classList.add("dragging");
+    startX = e.clientX; startY = e.clientY;
+    startLeft = wrap.scrollLeft; startTop = wrap.scrollTop;
+  });
+  window.addEventListener("mouseup", () => { dragging = false; wrap.classList.remove("dragging"); });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    wrap.scrollLeft = startLeft - (e.clientX - startX);
+    wrap.scrollTop = startTop - (e.clientY - startY);
+  });
+}
+
+function setZoom(pct) {
+  zoomPct = Math.max(25, Math.min(400, pct));
+  document.getElementById("zoomRange").value = zoomPct;
+  document.getElementById("zoomPct").textContent = zoomPct + "%";
+  renderCanvas();
+}
+document.getElementById("zoomRange").oninput = (e) => setZoom(parseInt(e.target.value, 10));
+document.getElementById("zoomIn").onclick = () => setZoom(zoomPct + 25);
+document.getElementById("zoomOut").onclick = () => setZoom(zoomPct - 25);
+document.getElementById("zoomFit").onclick = () => setZoom(100);
+
+function showResult(L, W, placements) {
+  document.getElementById("zoomBar").style.display = "flex";
+  currentView = { L, W, placements };
+  zoomPct = 100;
+  document.getElementById("zoomRange").value = 100;
+  document.getElementById("zoomPct").textContent = "100%";
+  document.getElementById("canvasArea").innerHTML = "";
+  renderCanvas();
+}
+
+function nOverNmaxText(data) {
+  if (!data.n_max_by_area) return "—";
+  return `${data.n}/${data.n_max_by_area} (${(100 * data.n / data.n_max_by_area).toFixed(1)}%)`;
+}
+
+function showStats(data, clientElapsed) {
+  const statsEl = document.getElementById("stats");
+  statsEl.style.display = "grid";
+  statsEl.innerHTML = `
+    <div class="stat-card"><div class="label">Số bộ xếp được</div><div class="value">${data.n}</div></div>
+    <div class="stat-card"><div class="label">n / n_max (theo diện tích)</div><div class="value" style="font-size:14px;">${nOverNmaxText(data)}</div></div>
+    <div class="stat-card"><div class="label">Tỉ lệ sử dụng vải</div><div class="value">${(data.usage*100).toFixed(2)}%</div></div>
+    <div class="stat-card ${data.valid ? "valid-yes" : "valid-no"}"><div class="label">Trạng thái</div><div class="value">${data.valid ? "✓ Hợp lệ" : "✗ Không hợp lệ"}</div></div>
+    <div class="stat-card"><div class="label">Thuật toán</div><div class="value" style="font-size:13px;">${data.solver}</div></div>
+    <div class="stat-card"><div class="label">Diện tích vải thừa</div><div class="value" style="font-size:14px;">${data.waste_area_mm2 ? (data.waste_area_mm2/1e6).toFixed(3) + " m²" : "—"}</div></div>
+    <div class="stat-card"><div class="label">Thời gian server</div><div class="value">${data.elapsed_s}s</div></div>
+    <div class="stat-card"><div class="label">Round-trip (trình duyệt)</div><div class="value">${clientElapsed != null ? clientElapsed + "s" : "—"}</div></div>
+  `;
+}
+
+// ---------- history (persisted server-side, in history.jsonl - survives
+// across browser profiles/devices, unlike the old localStorage-only
+// version) ----------
+async function fetchHistory() {
+  const el = document.getElementById("historyList");
+  const apiBase = document.getElementById("apiBase").value.replace(/\/$/, "");
+  try {
+    const res = await fetch(apiBase + "/history?limit=200");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    renderHistory(data.history || []);
+  } catch (e) {
+    el.innerHTML = `<div class="history-empty">Không tải được lịch sử từ server (${e.message}).</div>`;
+  }
+}
+function renderHistory(list) {
+  const el = document.getElementById("historyList");
+  if (list.length === 0) {
+    el.innerHTML = `<div class="history-empty">Chưa có lần chạy nào.<br>Lưu tự động trên server sau mỗi lần chạy - còn nguyên dù đổi trình duyệt/máy khác.</div>`;
+    return;
+  }
+  el.innerHTML = "";
+  list.forEach((h) => {
+    const div = document.createElement("div");
+    div.className = "history-item";
+    const time = new Date(h.ts_iso || h.ts).toLocaleString("vi-VN");
+    const nmaxPct = h.n_max_by_area ? (100 * h.n / h.n_max_by_area).toFixed(1) : "—";
+    div.innerHTML = `
+      <div class="h-top"><span>n=${h.n}/${h.n_max_by_area ?? "?"} (${nmaxPct}%)</span>
+        <span class="${h.valid ? "h-ok" : "h-bad"}">${h.valid ? "✓" : "✗"}</span></div>
+      <div class="h-time">
+        ${time}<br>
+        ${h.filename ? "📄 " + h.filename + "<br>" : ""}
+        Tấm vải ${h.L}×${h.W}mm &middot; ${h.num_piece_types ?? "?"} loại mảnh, ${h.total_pieces_per_set ?? "?"} mảnh/bộ<br>
+        Tỉ lệ dùng vải: ${(h.usage*100).toFixed(1)}% &middot; Vải thừa: ${h.waste_area_mm2 ? (h.waste_area_mm2/1e6).toFixed(3) + " m²" : "—"}<br>
+        Thuật toán: ${h.solver} &middot; ${h.elapsed_s}s
+      </div>
+    `;
+    div.onclick = () => {
+      showResult(h.L, h.W, h.placements);
+      showStats(h, null);
+      lastResult = { placements: h.placements };
+      document.getElementById("btnDownload").disabled = false;
+      setStatus(`Đã nạp lại kết quả lúc ${time}.`, "ok");
+    };
+    el.appendChild(div);
+  });
+}
+document.getElementById("btnClearHistory").onclick = async () => {
+  if (!confirm("Xóa toàn bộ lịch sử chạy thử đã lưu trên server?")) return;
+  const apiBase = document.getElementById("apiBase").value.replace(/\/$/, "");
+  try {
+    await fetch(apiBase + "/history", { method: "DELETE" });
+  } catch (e) { /* ignore - fetchHistory below will show the real state */ }
+  fetchHistory();
+};
+fetchHistory();
+
+// ---------- run ----------
+document.getElementById("btnRun").onclick = async () => {
+  const btn = document.getElementById("btnRun");
+  const apiBase = document.getElementById("apiBase").value.replace(/\/$/, "");
+  let payload;
+  try {
+    payload = JSON.parse(document.getElementById("inputJson").value);
+  } catch (e) {
+    setStatus("JSON không hợp lệ: " + e.message, "err");
+    return;
+  }
+
+  btn.disabled = true;
+  document.getElementById("btnDownload").disabled = true;
+  document.getElementById("stats").style.display = "none";
+  setStatus("Đang xử lý... có thể mất tới ~100 giây, vui lòng đợi.", "loading");
+
+  const t0 = performance.now();
+  try {
+    const headers = {"Content-Type": "application/json"};
+    if (lastFileName) headers["X-Input-Filename"] = encodeURIComponent(lastFileName);
+    const res = await fetch(apiBase + "/solve", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errText}`);
+    }
+    const data = await res.json();
+    lastResult = data;
+    const clientElapsed = ((performance.now() - t0) / 1000).toFixed(1);
+
+    showStats(data, clientElapsed);
+    showResult(payload.L, payload.W, data.placements);
+    document.getElementById("btnDownload").disabled = false;
+    setStatus("✓ Hoàn tất.", "ok");
+
+    // Server already persisted this run (history.jsonl) inside /solve -
+    // just refresh the panel from there instead of saving locally.
+    fetchHistory();
+  } catch (e) {
+    setStatus("Lỗi: " + e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+document.getElementById("btnDownload").onclick = () => {
+  if (!lastResult) return;
+  const blob = new Blob([JSON.stringify({placements: lastResult.placements}, null, 0)],
+                         {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "output.json";
+  a.click();
+};
+
+// ---------- batch mode: many files, solved one after another ----------
+// Each finished file is also persisted server-side by /solve (history), so
+// closing the tab mid-batch never loses what already finished.
+let batchItems = [];
+let batchRunning = false;
+let batchStopRequested = false;
+let batchActive = -1;
+
+function apiBaseUrl() {
+  return document.getElementById("apiBase").value.replace(/\/$/, "");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+
+async function loadBatch(files) {
+  if (batchRunning) {
+    setStatus("Đang chạy hàng loạt - đợi xong (hoặc bấm Dừng) rồi mới chọn tệp mới.", "err");
+    return;
+  }
+  const list = await Promise.all(files.map((f) => f.text().then((text) => ({name: f.name, text}))));
+  list.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+  batchItems = list.map(({name, text}) => {
+    try {
+      const payload = JSON.parse(text);
+      if (!payload.L || !payload.W || !Array.isArray(payload.pieces)) throw new Error("thiếu L/W/pieces");
+      return {name, payload, status: "pending"};
+    } catch (err) {
+      return {name, payload: null, status: "error", error: "JSON không hợp lệ: " + err.message};
+    }
+  });
+  batchActive = -1;
+  document.getElementById("batchPanel").style.display = "block";
+  renderBatch();
+  setStatus(`Đã nạp ${batchItems.length} tệp - bấm "Chạy tất cả" ở mục 4 bên dưới.`, "ok");
+  document.getElementById("batchPanel").scrollIntoView({behavior: "smooth"});
+}
+
+const STATUS_TEXT = {pending: "Chờ", running: "Đang chạy…", done: "Xong", error: "Lỗi"};
+
+function renderBatch() {
+  const body = document.getElementById("batchBody");
+  body.innerHTML = "";
+  batchItems.forEach((it, i) => {
+    const r = it.result;
+    const tr = document.createElement("tr");
+    if (r) tr.className = "clickable" + (i === batchActive ? " active" : "");
+    const nmax = r && r.n_max_by_area ? `${r.n}/${r.n_max_by_area} (${(100 * r.n / r.n_max_by_area).toFixed(1)}%)` : "—";
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td>${escapeHtml(it.name)}</td>
+      <td class="st-${it.status}" title="${escapeHtml(it.error || "")}">${STATUS_TEXT[it.status]}${it.status === "error" && it.error ? ": " + escapeHtml(it.error.slice(0, 60)) : ""}</td>
+      <td>${r ? r.n : "—"}</td>
+      <td>${nmax}</td>
+      <td>${r ? (100 * r.usage).toFixed(2) + "%" : "—"}</td>
+      <td>${r ? (r.valid ? "✓" : "✗") : "—"}</td>
+      <td>${r ? escapeHtml(r.solver) : "—"}</td>
+      <td>${r ? r.elapsed_s + "s" : "—"}</td>`;
+    if (r) tr.onclick = () => showBatchItem(i);
+    body.appendChild(tr);
+  });
+
+  const done = batchItems.filter((it) => it.result);
+  const errors = batchItems.filter((it) => it.status === "error").length;
+  const sumN = done.reduce((s, it) => s + it.result.n, 0);
+  const sumNmax = done.reduce((s, it) => s + (it.result.n_max_by_area || 0), 0);
+  const meanUsage = done.length ? done.reduce((s, it) => s + it.result.usage, 0) / done.length : 0;
+  const validCount = done.filter((it) => it.result.valid).length;
+  let eta = "";
+  if (batchRunning && done.length) {
+    const avg = done.reduce((s, it) => s + it.result.elapsed_s, 0) / done.length;
+    const left = batchItems.filter((it) => it.payload && (it.status === "pending" || it.status === "running")).length;
+    eta = `<span>Ước tính còn: <b>~${Math.ceil(left * avg / 60)} phút</b></span>`;
+  }
+  document.getElementById("batchBadge").textContent = `${batchItems.length} tệp`;
+  document.getElementById("batchSummary").innerHTML = `
+    <span>Đã xong: <b>${done.length}/${batchItems.length}</b></span>
+    <span>Σn / Σn_max: <b>${sumNmax ? (100 * sumN / sumNmax).toFixed(2) + "%" : "—"}</b></span>
+    <span>Tỉ lệ dùng vải TB: <b>${done.length ? (100 * meanUsage).toFixed(2) + "%" : "—"}</b></span>
+    <span>Hợp lệ: <b>${validCount}/${done.length}</b></span>
+    <span>Lỗi: <b>${errors}</b></span>
+    ${eta}`;
+
+  const runBtn = document.getElementById("btnBatchRun");
+  runBtn.textContent = batchRunning ? (batchStopRequested ? "⏳ Đang dừng…" : "⏸ Dừng sau tệp hiện tại") : "▶ Chạy tất cả";
+  runBtn.disabled = batchRunning && batchStopRequested;
+  document.getElementById("btnBatchRetry").disabled = batchRunning || !batchItems.some((it) => it.payload && it.status === "error");
+  document.getElementById("btnBatchZip").disabled = batchRunning || done.length === 0;
+  document.getElementById("btnBatchClose").disabled = batchRunning;
+  document.getElementById("btnRun").disabled = batchRunning;
+}
+
+function showBatchItem(i) {
+  const it = batchItems[i];
+  if (!it || !it.result) return;
+  batchActive = i;
+  showStats(it.result, it.clientElapsed);
+  showResult(it.payload.L, it.payload.W, it.result.placements);
+  lastResult = it.result;
+  document.getElementById("btnDownload").disabled = false;
+  renderBatch();
+}
+
+async function solveBatchItem(it) {
+  it.status = "running";
+  it.error = null;
+  renderBatch();
+  const t0 = performance.now();
+  try {
+    const res = await fetch(apiBaseUrl() + "/solve", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-Input-Filename": encodeURIComponent(it.name)},
+      body: JSON.stringify(it.payload),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    it.result = await res.json();
+    it.clientElapsed = ((performance.now() - t0) / 1000).toFixed(1);
+    it.status = "done";
+  } catch (e) {
+    it.status = "error";
+    it.error = e.message;
+  }
+}
+
+async function runBatch(onlyFailed) {
+  if (batchRunning) return;
+  const queue = batchItems.filter((it) => it.payload && (onlyFailed ? it.status === "error" : it.status !== "done"));
+  if (queue.length === 0) {
+    setStatus("Không còn tệp nào cần chạy.", "ok");
+    return;
+  }
+  batchRunning = true;
+  batchStopRequested = false;
+  setStatus(`Đang chạy hàng loạt ${queue.length} tệp (mỗi tệp tối đa ~100 giây). Giữ tab này mở.`, "loading");
+  for (const it of queue) {
+    if (batchStopRequested) break;
+    await solveBatchItem(it);
+    if (it.status === "done") showBatchItem(batchItems.indexOf(it));
+    else renderBatch();
+  }
+  const stopped = batchStopRequested;
+  batchRunning = false;
+  batchStopRequested = false;
+  renderBatch();
+  fetchHistory();
+  const errors = batchItems.filter((it) => it.status === "error").length;
+  setStatus(stopped ? "Đã dừng chạy hàng loạt."
+                    : (errors ? `Xong - có ${errors} tệp lỗi (bấm "Chạy lại tệp lỗi").` : "✓ Đã chạy xong tất cả các tệp."),
+            errors ? "err" : "ok");
+}
+
+document.getElementById("btnBatchRun").onclick = () => {
+  if (batchRunning) {
+    batchStopRequested = true;
+    renderBatch();
+  } else {
+    runBatch(false);
+  }
+};
+document.getElementById("btnBatchRetry").onclick = () => runBatch(true);
+document.getElementById("btnBatchClose").onclick = () => {
+  if (batchRunning) return;
+  batchItems = [];
+  document.getElementById("batchPanel").style.display = "none";
+};
+document.getElementById("btnBatchZip").onclick = async () => {
+  const ids = batchItems.filter((it) => it.result).map((it) => it.result.history_id);
+  try {
+    const res = await fetch(apiBaseUrl() + "/export", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ids}),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ket_qua.zip";
+    a.click();
+  } catch (e) {
+    setStatus("Không tải được file zip: " + e.message, "err");
+  }
+};
+window.addEventListener("beforeunload", (e) => {
+  if (batchRunning) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+</script>
+</body>
+</html>
